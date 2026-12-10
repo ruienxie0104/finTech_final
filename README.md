@@ -7,12 +7,18 @@
 
 | 路徑 | 說明 |
 | --- | --- |
-| `驗收紀錄.md` | 完整驗收紀錄：環境、MCP 註冊、行情、回測設定、績效、成本明細、注意事項 |
+|  `驗收紀錄.md` | 完整驗收紀錄：環境、MCP 註冊、行情、回測設定、績效、成本明細、注意事項 |
 | `backtest/config.json` | 回測設定（MA20/MA60、2025 年、NT$500 萬） |
 | `backtest/code/signal_engine.py` | 策略程式（`SignalEngine` 契約實作） |
 | `backtest/artifacts/` | 回測輸出：`metrics.csv`、`trades.csv`、`fills.jsonl`、`equity.csv`、`ohlcv_2330.TW.csv` 等 |
 | `backtest/run_card.md` | 引擎自動產生的 run card（含 config / strategy hash 與指標出處） |
 
+
+## 線上版
+
+<https://ruienxie0104.github.io/finTech_final/>
+
+由 `scripts/build_site.py` 讀取 `backtest/artifacts/` 生成 `index.html`（GitHub Pages，main 分支根目錄）。
 ## 重現方式
 
 ```bash
