@@ -1,6 +1,10 @@
 backtest/artifacts/*.csv
 !backtest/artifacts/metrics.csv
 !backtest/artifacts/trades.csv
+!backtest/artifacts/equity.csv
+!backtest/artifacts/ohlcv_2330.TW.csv
+!backtest/artifacts/positions.csv
+!backtest/artifacts/target_positions.csv
 .DS_Store
 __pycache__/
 *.pyc
