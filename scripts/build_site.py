@@ -401,17 +401,299 @@ html = f'''<!doctype html>
   </div>
 
   <p class="lead">
-    這份報告不是在證明「均線策略可以賺錢」。它要回答一個更基本的問題：
-    <b>當我們把一句自然語言指令，透過 MCP 交給一個回測工具時，發生的事到底可不可信、可不可重現？</b>
-    為了不只交出一組漂亮的數字，我們用同一個策略骨架跑了 17 組實驗，把參數、成本、標的、年度、策略家族逐一拆開來看。
+    這份報告的主體是 <b>Vibe-Trading 上的一個 skill：<code>strategy-generate</code></b>。
+    它要回答的不是「均線策略能不能賺錢」，而是更基本的問題：
+    <b>當我們把一句自然語言指令，透過 MCP 交給一個 skill 與回測引擎時，發生的事到底可不可信、可不可重現？</b><br>
+    第 <a href="#s0">00 節</a>先把這個 skill 本身講清楚（它規定什麼、怎麼對應到實驗步驟、我們怎麼驗它有沒有說謊）；
+    第 01～07 節是用它跑出來的 {len(rows_data)} 組實驗，把參數、成本、標的、年度、策略家族逐一拆開來看；
+    第 08、09 節說明方法限制與系統重現方式。
   </p>
 
   <div class="toc">
-    <a href="#s1">01 主案例</a> · <a href="#s2">02 交易成本</a> · <a href="#s3">03 成本敏感度</a> ·
+    <a href="#s0">00 這個 Skill 是什麼</a> · <a href="#s1">01 主案例</a> · <a href="#s2">02 交易成本</a> · <a href="#s3">03 成本敏感度</a> ·
     <a href="#s4">04 參數與交易頻率</a> · <a href="#s5">05 策略家族</a> ·
     <a href="#s6">06 跨標的與跨年度</a> · <a href="#s7">07 全部回測總表</a> ·
     <a href="#s8">08 方法與限制</a> · <a href="#s9">09 分工與環境</a>
   </div>
+
+  <h2 id="s0"><span class="num">00</span>這個 Skill 是什麼：strategy-generate</h2>
+
+  <p>
+    這份期末報告的主體是 <b>Vibe-Trading 這個 MCP server 上的一個 skill：<code>strategy-generate</code></b>。
+    它不是一支策略、也不是一個套件，而是一份<b>寫給 AI 看的作業規範書</b>——把「策略要怎麼寫才不會騙人」這件事，
+    從口頭默契變成硬性契約。Vibe-Trading 提供 86 個工具、90+ 個 skill；<code>strategy-generate</code> 是唯一一個
+    「負責生出策略程式碼、並把它送進回測引擎」的那一個。
+  </p>
+
+  <div class="grid">
+    {stat_card("Skill 名稱", "strategy-generate", "Create, modify, and optimize quantitative strategies", "blue")}
+    {stat_card("規範長度", "27,017 字元", "23 個章節（含子節）", "")}
+    {stat_card("核心產物", "2 個檔案", "config.json + code/signal_engine.py", "")}
+    {stat_card("本報告使用", "1 個 skill", "但跑了 " + str(len(rows_data)) + " 組回測", "")}
+  </div>
+
+  <h3>為什麼要有這個 skill？</h3>
+  <p>
+    直接叫 LLM 寫回測程式，最常見的失敗不是「程式跑不動」，而是<b>「程式跑得動，但偷偷用了未來資訊」</b>。
+    例如：訊號算完自己 <code>.shift(1)</code>（引擎已經延遲一根，變成延遲兩根）、
+    把 <code>start_date</code> 偷偷往前挪一年當暖機（回測變成 11 年卻自稱 10 年）、
+    或用硬編的日期與股票代碼讓結果「剛好」好看。
+    這些錯誤<b>不會讓回測失敗，只會讓回測說謊</b>。skill 的存在，就是先把這些漏洞堵死。
+  </p>
+
+  <div class="insight">
+    <b>一句話定位：</b>skill 不負責「想出好策略」，它負責「保證策略被誠實地執行與評估」。
+    策略賺不賺錢是使用者的事；策略有沒有被正確地量測，是 skill 的事。
+  </div>
+
+  <h3>Skill 的 7 步工作流程，對應到本報告的哪一步</h3>
+
+  <div class="tablewrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Skill 規定的步驟</th><th>它實際約束了什麼</th><th>在本報告哪裡發生</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="lbl">1</td>
+        <td class="lbl">Requirements parsing</td>
+        <td>先把「標的、期間、指標參數、進出場邏輯」抽成結構化欄位，寫進 <code>config.json</code>。缺關鍵資訊要問人，不准猜。</td>
+        <td class="note-cell">決定 2330.TW／2025／MA20、MA60／long-only</td>
+      </tr>
+      <tr>
+        <td class="lbl">2</td>
+        <td class="lbl">Strategy design</td>
+        <td>強迫回答 5 個問題：要哪些資料欄位、訊號條件、部位管理、回測參數、驗證清單。</td>
+        <td class="note-cell">決定只用 OHLCV、單標的全押、初始資金 500 萬</td>
+      </tr>
+      <tr>
+        <td class="lbl">3</td>
+        <td class="lbl">Strategy coding</td>
+        <td>照 <code>SignalEngine</code> 契約寫 <code>code/signal_engine.py</code>，輸出值域固定在 [−1, 1]。</td>
+        <td class="note-cell">本頁下方有完整程式碼</td>
+      </tr>
+      <tr>
+        <td class="lbl">4</td>
+        <td class="lbl">Syntax check</td>
+        <td>先過 <code>ast.parse</code> 語法檢查再跑，避免浪費一次完整回測。</td>
+        <td class="note-cell">18 個 run 都先過語法檢查</td>
+      </tr>
+      <tr>
+        <td class="lbl">5</td>
+        <td class="lbl">Run backtest</td>
+        <td>呼叫 <code>backtest</code> 工具，只給 <code>run_dir</code>；資料載入、成交模擬、記帳全交給引擎。</td>
+        <td class="note-cell">第 01～06 節所有數字</td>
+      </tr>
+      <tr>
+        <td class="lbl">6</td>
+        <td class="lbl">Evaluate results</td>
+        <td>用回測回傳的結構化 metrics；缺證據才回頭讀 <code>metrics.csv</code>。要照 review criteria 誠實回報失敗。</td>
+        <td class="note-cell">2023／2024／聯發科的失敗結果照實寫</td>
+      </tr>
+      <tr>
+        <td class="lbl">7</td>
+        <td class="lbl">Fix implementation errors</td>
+        <td>只修「程式錯誤」並重跑驗證。<b>策略本身賺不到錢是有效結果，要回報並停止</b>，不能偷偷改規則救績效。</td>
+        <td class="note-cell">本報告沒有為了好看而改任何規則</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Skill 的三條硬性契約（Hard constraints）</h3>
+  <p>這是整份 skill 裡最關鍵的部分。它把「不能作弊」寫成可檢查的規則：</p>
+  <ul>
+    <li>
+      <b>① 訊號不得自行位移。</b>
+      <code>signal</code> 在第 t 根 K 棒只能用「到 t 根收盤為止」的資料，然後<b>直接輸出</b>。
+      引擎本身已經延遲一根：第 t 根設定的訊號，在第 t+1 根的開盤成交。
+      如果策略自己再 <code>.shift(1)</code>，實際成交會晚一根，績效就跟描述不一致。
+    </li>
+    <li>
+      <b>② 索引必須完全對齊、值域必須在 [−1, 1]。</b>
+      <code>signal.index</code> 要與輸入 DataFrame 的索引完全一致；1.0 = 全押做多、0.5 = 半倉、0.0 = 空手、−1.0 = 全押做空。
+      索引沒對齊，引擎不會報錯，只會默默套錯日期。
+    </li>
+    <li>
+      <b>③ 不得硬編日期與股票代碼、不得有 <code>__main__</code>、不得引入外部訊號套件。</b>
+      所有標的與期間只能從 <code>config.json</code> 讀。這是讓同一份程式碼能跑 18 組不同設定的前提。
+    </li>
+  </ul>
+
+  <div class="note">
+    <b>暖機（warm-up）的坑，值得單獨講。</b>
+    MA60 需要 60 根 K 棒才有第一個值，所以 <code>start_date</code> 必須往前挪到 2024-09-01。
+    但往前挪之後，引擎會把那段暖機期的交易也算進績效——於是「2025 年的回測」其實多算了四個月。
+    skill 的解法是要求<b>明確宣告邊界</b>：用 <code>evaluation_start_date = 2025-01-01</code> 告訴引擎「只評分這之後的表現」，
+    暖機資料只准用來算指標、不准計入成績。若不宣告，引擎會直接拒絕
+    （<code>ValueError: evaluation_start_date ... is after the last loaded bar</code> 或「warmup_bars 與日期不得同時宣告」）。
+  </div>
+
+  <h3>所以 skill 實際幫我們做了什麼？</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr>
+      <th>如果沒有 skill 會怎樣</th><th>有了 skill 之後</th><th>本報告的證據編號</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td>訊號重複 shift，成交晚一根，報酬憑空變好或變壞</td>
+        <td>契約明訂「不要 shift」，引擎統一延遲一根</td>
+        <td class="note-cell">第 01 節：進場 2025-05-23、bar_idx 90</td>
+      </tr>
+      <tr>
+        <td>偷偷多吃一年暖機資料，回測期間名不副實</td>
+        <td>必須宣告 <code>evaluation_start_date</code>，評分只看指定區間</td>
+        <td class="note-cell">第 01 節：2024-09 起載入、2025-01 起評分</td>
+      </tr>
+      <tr>
+        <td>硬編日期讓某段行情剛好吃到</td>
+        <td>日期與代碼只能來自 <code>config.json</code></td>
+        <td class="note-cell">第 06 節：同一份程式碼跑 7 組標的／年度</td>
+      </tr>
+      <tr>
+        <td>策略賠錢就把規則改到賺錢再交</td>
+        <td>第 7 步明訂「正確實作但賠錢是有效結果，回報後停止」</td>
+        <td class="note-cell">第 06 節：聯發科 −4.49%、2024 輸大盤 78%</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>本報告用的策略程式碼（完整、可直接重跑）</h3>
+  <p>
+    <code>code/signal_engine.py</code> 全文如下。它只做三件事：算兩條均線 → 找交叉 → 記住目前的部位狀態。
+    沒有任何一行在猜測未來，也沒有任何一行寫死了日期或股票。
+  </p>
+  <div class="panel">
+    <pre style="margin:6px 0 14px;overflow-x:auto;font-size:12.8px;line-height:1.65;background:#f6f8fa;border-radius:10px;padding:14px 16px;"><code>from typing import Dict
+
+import numpy as np
+import pandas as pd
+
+
+class SignalEngine:
+    """MA20 / MA60 crossover, long-only."""
+
+    def __init__(self, fast: int = 20, slow: int = 60):
+        self.fast = fast
+        self.slow = slow
+
+    def generate(self, data_map: Dict[str, pd.DataFrame]) -&gt; Dict[str, pd.Series]:
+        out: Dict[str, pd.Series] = {{}}
+        for code, df in data_map.items():
+            close = df["close"].astype(float)
+            ma_fast = close.rolling(self.fast, min_periods=self.fast).mean()
+            ma_slow = close.rolling(self.slow, min_periods=self.slow).mean()
+
+            diff = ma_fast - ma_slow
+            prev_diff = diff.shift(1)          # 只用「上一根」與「這一根」的均線差
+            valid = diff.notna() &amp; prev_diff.notna()
+
+            golden = valid &amp; (prev_diff &lt;= 0) &amp; (diff &gt; 0)   # 由下往上穿
+            death = valid &amp; (prev_diff &gt;= 0) &amp; (diff &lt; 0)    # 由上往下穿
+
+            state = np.where(golden.to_numpy(), 1.0, np.where(death.to_numpy(), 0.0, np.nan))
+            signal = pd.Series(state, index=df.index, dtype=float).ffill().fillna(0.0)
+            out[code] = signal.clip(-1.0, 1.0)
+        return out</code></pre>
+    <div class="caption">
+      注意：<code>prev_diff</code> 取的是<b>均線差值</b>的前一根，用來判斷「是否穿越」，不是把輸出訊號位移。
+      這是契約允許的寫法；真正被禁止的是對 <code>signal</code> 本身做 <code>.shift(1)</code>。
+    </div>
+  </div>
+
+  <h3>搭配的 config.json（決定這份報告跑哪一組）</h3>
+  <div class="panel">
+    <pre style="margin:6px 0 14px;overflow-x:auto;font-size:12.8px;line-height:1.65;background:#f6f8fa;border-radius:10px;padding:14px 16px;"><code>{{
+  "source": "auto",                          // 依代碼格式自動選資料源（.TW → yfinance）
+  "codes": ["2330.TW"],
+  "start_date": "2024-09-01",                // 往前挪，供 MA60 暖機
+  "end_date": "2025-12-31",
+  "evaluation_start_date": "2025-01-01",     // 只評分 2025 年
+  "interval": "1D",
+  "initial_cash": 5000000,                   // NT$500 萬
+  "engine": "daily",
+  "position_adjustment": "hold"
+}}</code></pre>
+    <div class="caption">
+      18 組回測的 <code>config.json</code> 差異只有三個欄位：<code>codes</code>、日期區間、以及成本敏感度用的
+      <code>execution_cost_multiplier</code>。<code>code/signal_engine.py</code> 則完全共用同一份（只有參數網格組調整 fast/slow）。
+      這就是 skill 契約帶來的可重現性。
+    </div>
+  </div>
+
+  <h3>Skill 的驗收清單（Quality Checklist）——怎麼證明「結果不是巧合」</h3>
+  <p>
+    skill 在寫完程式碼後，要求逐項自檢 7 條：匯入齊全、沒有未定義變數、訊號邏輯與描述一致、
+    資料不足時 <code>fillna(0)</code> 或跳過、組合策略權重為 1/N、值域落在 [−1, 1]、以及<b>訊號不得自行位移</b>。
+    其中最後一條最重要，因為它直接決定回測的成交時點是否可信。
+  </p>
+  <p>
+    更關鍵的是 skill 要求做一次<b>獨立驗算</b>：「回測跑成功，只證明程式能跑，不證明它照你說的規則跑。」
+    正規做法是自己從原始 K 線重新算出「第一次進場」與「第一次出場」的條件成立日，
+    再拿那兩個日期去對 <code>artifacts/fills.jsonl</code> 的實際成交日。
+    若條件在週二收盤成立，正常應該在週三開盤成交，不是週四。
+  </p>
+
+  <div class="tablewrap">
+  <table>
+    <thead><tr>
+      <th>Skill 要求驗的項目</th><th>本報告怎麼驗</th><th>驗出來的結果</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="lbl">成交時點是否晚一根</td>
+        <td>用 MA20／MA60 獨立重算黃金交叉日，對照 <code>fills.jsonl</code> 的 <code>bar_idx</code> 與日期</td>
+        <td class="note-cell">進場 bar_idx 90 → 2025-05-23，與獨立重算一致；沒有多餘延遲</td>
+      </tr>
+      <tr>
+        <td class="lbl">成本欄位是否對得上</td>
+        <td>用 <code>execution_cost_multiplier = 0</code> 重跑一次，比較兩次期末資產差</td>
+        <td class="note-cell">差額與逐筆實算成本只差 NT$1（四捨五入），互相印證</td>
+      </tr>
+      <tr>
+        <td class="lbl">訊號值域與部位是否合法</td>
+        <td>檢查 <code>signal.clip(-1.0, 1.0)</code>，且 <code>position_adjustment = "hold"</code> 不做槓桿</td>
+        <td class="note-cell">全程 0 或 1，最多全押、不會超過 100% 資金</td>
+      </tr>
+      <tr>
+        <td class="lbl">暖機期是否被誤計入成績</td>
+        <td>宣告 <code>evaluation_start_date = 2025-01-01</code>，2024-09 起的資料只算指標</td>
+        <td class="note-cell">2025 年前沒有任何成交，<code>equity</code> 前段維持 500 萬</td>
+      </tr>
+      <tr>
+        <td class="lbl">引擎成交規則是否被誤解</td>
+        <td>讀 <code>fills.jsonl</code> 的 <code>reason</code> 欄位，確認平倉是 <code>end_of_backtest</code> 而非策略訊號</td>
+        <td class="note-cell">期末強制平倉，所以最後一筆是「回測結束」不是「死亡交叉」</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="insight">
+    <b>這張表就是 skill 的價值所在。</b>
+    沒有 skill 的約束，多數人只會看「回測成功、報酬 55%」就交報告；
+    有 skill 之後，你被迫去證明<b>那 55% 是怎麼被算出來的</b>——
+    成交日對得上、成本對得上、暖機沒有偷算、平倉理由說得清楚。四項全過，數字才有資格被引用。
+  </div>
+
+  <h3>一個實測發現：文件沒寫、但會踩到的兩件事</h3>
+  <ul>
+    <li>
+      <b><code>commission</code> 在台股引擎無效。</b>config 裡寫 <code>"commission": 0.001425</code> 不會報錯，只會產生警告並被忽略；
+      真正生效的是引擎內建的 <code>tw_fee_rate</code>、<code>tw_tax_stock</code>、<code>slippage</code>，而成本旋鈕是
+      <code>execution_cost_multiplier</code> 與 <code>extra_slippage_bps</code>。第 03 節的成本敏感度就是靠後者做的。
+    </li>
+    <li>
+      <b><code>warmup_bars</code> 與 <code>evaluation_start_date</code> 不可同時宣告。</b>引擎會直接拒絕，理由是兩者可能互相矛盾，
+      而它不願意替使用者默默選一個。這是設計上的誠實，但也代表使用者得自己想清楚哪個才對。
+    </li>
+  </ul>
+  <p>
+    這兩點都是實跑 18 組的過程中撞出來的，不是從文件讀來的——也正好示範了 skill 的第 6、7 步：
+    <b>先誠實回報失敗，再修「實作錯誤」，而不是改「策略規則」。</b>
+  </p>
 
   <h2 id="s1"><span class="num">01</span>主案例：2025 年台積電 MA20/60</h2>
   <p>
@@ -656,7 +938,7 @@ html = f'''<!doctype html>
   <h2 id="s9"><span class="num">09</span>三個角色的分工</h2>
   <ul>
     <li><span class="pill">OpenClaw</span>接收自然語言、判斷要呼叫哪個工具、串起資料取得 → 寫設定 → 跑回測 → 讀產出的完整鏈路，並在失敗時自己除錯（例如 <code>evaluation_start_date</code> 超出資料範圍、<code>warmup_bars</code> 與日期互斥）。</li>
-    <li><span class="pill">Skill</span><code>strategy-generate</code> 規範策略檔的介面（對齊索引、不得自行 shift、不得硬編日期、訊號值域 [−1, 1]）與 <code>config.json</code> 欄位，讓 17 個 run 能共用同一份程式碼。</li>
+    <li><span class="pill">Skill</span><code>strategy-generate</code> 規範策略檔的介面（對齊索引、不得自行 shift、不得硬編日期、訊號值域 [−1, 1]）與 <code>config.json</code> 欄位，讓 18 個 run 能共用同一份程式碼；並在第 7 步明訂「正確實作但賠錢是有效結果」，禁止為了好看而改規則。<b>詳見第 00 節。</b></li>
     <li><span class="pill">回測引擎</span>負責載入行情、套用台股交易規則、模擬成交與記帳，輸出 <code>equity.csv</code>／<code>trades.csv</code>／<code>fills.jsonl</code>／<code>metrics.csv</code>，每一項都可回溯。</li>
   </ul>
 
