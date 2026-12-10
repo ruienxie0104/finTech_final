@@ -1,0 +1,5 @@
+timestamp,code,side,price,qty,reason,pnl,holding_days,holding_bars,return_pct,event
+2023-05-30,2330.TW,buy,533.2421210327147,9000.0,signal,0.0,0,0.0,0.0,entry
+2023-08-15,2330.TW,sell,512.9417169830209,9000.0,signal,-182703.6364,77,52.0,-3.81,exit
+2023-11-06,2330.TW,buy,526.352779633789,9000.0,signal,0.0,0,0.0,0.0,entry
+2023-12-29,2330.TW,sell,566.2417241821289,9000.0,end_of_backtest,359000.5009,53,39.0,7.58,exit

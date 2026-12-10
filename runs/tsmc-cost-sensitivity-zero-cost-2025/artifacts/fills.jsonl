@@ -1,0 +1,2 @@
+{"symbol": "2330.TW", "timestamp": "2025-05-23T00:00:00", "bar_idx": 90, "action": "open", "signed_quantity": 5000.0, "notional": 4853453.084013403, "execution_price": 970.6906168026807, "fee": 0.0, "margin": 4853453.084013403, "reason": "signal", "holding_bars": null}
+{"symbol": "2330.TW", "timestamp": "2025-12-31T00:00:00", "bar_idx": 241, "action": "close", "signed_quantity": -5000.0, "notional": 7648610.213012695, "execution_price": 1529.722042602539, "fee": 0.0, "margin": 7648610.213012695, "reason": "end_of_backtest", "holding_bars": 151.0}

@@ -1,0 +1,5 @@
+timestamp,code,side,price,qty,reason,pnl,holding_days,holding_bars,return_pct,event
+2025-07-16,2454.TW,buy,1361.7045448218812,3000.0,signal,0.0,0,0.0,0.0,entry
+2025-10-14,2454.TW,sell,1295.662047817888,3000.0,signal,-198127.491,90,60.0,-4.85,exit
+2025-12-16,2454.TW,buy,1386.107867675781,3000.0,signal,0.0,0,0.0,0.0,entry
+2025-12-31,2454.TW,sell,1393.0802567138671,3000.0,end_of_backtest,20917.1671,15,10.0,0.5,exit
