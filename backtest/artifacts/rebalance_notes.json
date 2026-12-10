@@ -1,0 +1,33 @@
+{
+  "rebalances": [
+    {
+      "date": "2025-05-23",
+      "turnover": 0.5,
+      "entries": [
+        {
+          "code": "2330.TW",
+          "weight": 1.0
+        }
+      ],
+      "exits": [],
+      "top_moves": [
+        {
+          "code": "2330.TW",
+          "from": 0.0,
+          "to": 1.0,
+          "delta": 1.0
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "target_change_count": 1,
+    "turnover_total": 0.5,
+    "turnover_mean": 0.5,
+    "turnover_max": 0.5,
+    "largest_rebalance_date": "2025-05-23",
+    "rebalance_executed_bars": 0,
+    "rebalance_executed_fills": 0,
+    "rebalance_realized_turnover": 0.0
+  }
+}

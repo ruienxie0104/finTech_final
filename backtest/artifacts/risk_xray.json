@@ -1,0 +1,118 @@
+{
+  "inputs": {
+    "symbols": [
+      "2330.TW"
+    ],
+    "weights": {
+      "2330.TW": 1.0
+    },
+    "aligned_days": 242,
+    "return_observations": 241,
+    "first_date": "2025-01-02 00:00:00",
+    "last_date": "2025-12-31 00:00:00"
+  },
+  "concentration": {
+    "hhi": 1.0,
+    "effective_n": 1.0,
+    "top1_weight": 1.0,
+    "top3_weight": 1.0
+  },
+  "exposure": {
+    "gross": 1.0,
+    "net": 1.0,
+    "long_weight": 1.0,
+    "short_weight": 0.0,
+    "long_count": 1,
+    "short_count": 0
+  },
+  "volatility": {
+    "daily_vol": 0.02073305842727228,
+    "annualized_vol": 0.32912709909800636,
+    "downside_deviation_annualized": 0.21612221477023288
+  },
+  "risk_contributions": {
+    "method": "historical covariance (Euler volatility decomposition)",
+    "status": "ok",
+    "annualized_volatility": 0.32912709909800636,
+    "assets": [
+      {
+        "symbol": "2330.TW",
+        "risk_contribution": 0.3291270990980061,
+        "contribution_pct": 99.99999999999991
+      }
+    ]
+  },
+  "drawdown": {
+    "max_drawdown": -0.3051465706789598,
+    "max_drawdown_start": "2025-01-22 00:00:00",
+    "max_drawdown_trough": "2025-04-09 00:00:00",
+    "episodes": {
+      "available": true,
+      "reason": null,
+      "basis": "constant_weight_model",
+      "duration_unit": "bars",
+      "recovery_rtol": 1e-12,
+      "total": 16,
+      "limit": 5,
+      "items": [
+        {
+          "peak": "2025-01-22 00:00:00",
+          "trough": "2025-04-09 00:00:00",
+          "recovery": "2025-07-16 00:00:00",
+          "depth": -0.3051465706789598,
+          "duration_bars": 113
+        },
+        {
+          "peak": "2025-11-03 00:00:00",
+          "trough": "2025-11-24 00:00:00",
+          "recovery": "2025-12-26 00:00:00",
+          "depth": -0.08940399498740259,
+          "duration_bars": 38
+        },
+        {
+          "peak": "2025-01-07 00:00:00",
+          "trough": "2025-01-15 00:00:00",
+          "recovery": "2025-01-22 00:00:00",
+          "depth": -0.0575220584909395,
+          "duration_bars": 11
+        },
+        {
+          "peak": "2025-08-13 00:00:00",
+          "trough": "2025-08-20 00:00:00",
+          "recovery": "2025-09-09 00:00:00",
+          "depth": -0.05416661480310503,
+          "duration_bars": 19
+        },
+        {
+          "peak": "2025-07-31 00:00:00",
+          "trough": "2025-08-06 00:00:00",
+          "recovery": "2025-08-07 00:00:00",
+          "depth": -0.030172470682688135,
+          "duration_bars": 4
+        }
+      ],
+      "current": null
+    }
+  },
+  "tail_risk": {
+    "var_95": 0.026996644243399648,
+    "expected_shortfall_95": 0.04150271397541358,
+    "var_99": 0.04651296418042694,
+    "expected_shortfall_99": 0.06838879063138222,
+    "method": "historical simulation (non-parametric)"
+  },
+  "diversification": {
+    "diversification_ratio": null,
+    "note": "needs at least 2 assets"
+  },
+  "correlation": {
+    "avg_pairwise_abs": null,
+    "max_pair": null,
+    "beta_to_equal_weight": null,
+    "note": "needs at least 2 assets"
+  },
+  "skipped": [],
+  "warnings": [
+    "weights summed to 0.609941; renormalized to 1.0"
+  ]
+}

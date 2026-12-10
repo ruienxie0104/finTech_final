@@ -1,0 +1,6 @@
+backtest/artifacts/*.csv
+!backtest/artifacts/metrics.csv
+!backtest/artifacts/trades.csv
+.DS_Store
+__pycache__/
+*.pyc
